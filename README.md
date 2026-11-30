@@ -253,6 +253,42 @@ The full prompt also listed the models, the seven rules, the truncated-message
 handling and the CSV rows to assert on. All of that is described in the
 sections above.
 
+### Queue page prompt
+
+The queue page (`app.py`) was built from these three instructions, given to
+Claude Code in this order. Together they are the prompt for the page; with
+them and this repo, the same page can be rebuilt.
+
+> **Order.** Oldest first, with one exception for safety. Inside each tag, the
+> message that has waited longest comes first, the same order the booking
+> tool used, so it's fair and predictable, and tone never moves anything. The
+> exception: within safety_urgent, the overflow cases that didn't get a
+> same-day bay go to the very top, because they still need a same-day call
+> and do-not-drive advice this morning. Ties break on message_id, so the order
+> is the same on every reload.
+>
+> **Paste box.** A pasted message shows up in the queue, exactly where its tag
+> puts it, not at the bottom. The pasted message goes through the same rules,
+> gets its tag, fix path and a preview slot from the 20 slots still free, and
+> is inserted into the list by the same ordering: a calm message that hides a
+> brake warning lands in the safety_urgent section, above every soon and
+> routine message. It's highlighted as "pasted", with a card above the queue
+> showing its tag, matched rules, fix path and slot. It lives only in that
+> browser session, so it never changes the real schedule.
+>
+> **Script and files.** The script is a new `app.py` in the repo root, run
+> with `streamlit run app.py`. It reads three files that are already in the
+> repo: `schedule.csv` for each message's slot, `triage_llm.csv` for the tags,
+> fix paths and matched rules, and
+> `data/open_service_slots_2026-11-16_to_21.csv` to find the slots still free
+> for pasted messages. It doesn't copy any logic: it imports `triage` from
+> `src/urgency_triage/rules.py` and the booking tool from
+> `src/urgency_triage/booking.py`, so a pasted message is tagged and slotted
+> by the exact same code.
+
+One difference from the wording above: the page shows the pasted message's
+position (for example "#82 of 301") in the card instead of scrolling to it.
+
 ### The change I made to Claude Code's output
 
 **ESP_w003 wording narrowed back to the spec.** Claude Code's first version
