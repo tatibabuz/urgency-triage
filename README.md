@@ -1,7 +1,49 @@
 # urgency-triage
 
-Deterministic urgency rules for vehicle fault messages, as a Pydantic v2 model.
-No LLM calls, no network, no randomness: the same message always gets the same tag.
+**Brake warnings now come first.** A morning fault queue for a car service
+team: 300 overnight customer messages are tagged by urgency, booked into this
+week's service slots and shown on one page, so a calm "no rush" brake fault
+no longer waits behind a loud wiper complaint.
+
+## At a glance
+
+| | |
+|---|---|
+| **Result** | All 105 brake, steering and stability faults sit in the first 105 rows (before: scattered up to #299). All 60 that a person checked by hand are caught, 0 missed. All 300 messages booked, 0 safety faults left without a slot. |
+| **Example** | “Sorry to bother you… the brake pedal goes a bit long” moved from #291 to #79, ahead of an angry wiper message. |
+| **Deck** | [Brakes first: the Morning fault queue (PDF, 13 slides)](docs/brakes_first_morning_fault_queue.pdf) |
+| **Demo** | `streamlit run app.py`: paste any message and see where it lands ([screenshot](docs/morning_queue_msg10309.jpg)) |
+| **Cost** | About 7 cents of model calls for the whole batch; 181 automated tests |
+| **Stack** | Python, Pydantic, OpenRouter · Claude Haiku, Streamlit, pytest, Claude Code |
+
+**Key decisions**
+
+- **Tag by the symptom, never the tone.** 41 of the 105 safety faults had no
+  alert code, often in polite words.
+- **Rules decide, the model only checks.** Claude Haiku gives a second
+  opinion but can only raise a tag, never lower it.
+- **Code enforces, the model chooses.** A booking tool rejects taken, wrong
+  or late slots, so a model slip costs a review, never a missed brake fault.
+- **The top of the queue is the call list.** The 81 safety cases without a
+  same-day bay come first, because those drivers still need a call this
+  morning.
+
+**My role.** I set the rules, the priorities and the trade-offs, directed
+Claude Code to build it, reviewed its output and made the judgment calls
+(some of them reversed later, see [Design decisions](#design-decisions)). The
+prompts are in [How this was built](#how-this-was-built). Customer names and
+the raw message batch stay out of this repo.
+
+**Known limits.** Monday has 24 bays for 105 safety faults, so 73 wait until
+Tuesday or Wednesday after a same-day call. Keyword rules can miss unusual
+wording. The slot data has no service center, and 45 safety tags have not
+been checked by a person yet.
+
+---
+
+The rules are deterministic Pydantic v2 code: the same message always gets
+the same tag, and the rules themselves make no model or network calls (the
+LLM second opinion and booking are optional steps, below).
 
 ```python
 from urgency_triage import FaultMessage, triage
