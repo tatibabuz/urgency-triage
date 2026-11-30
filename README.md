@@ -132,6 +132,13 @@ matched rules, fix path and a preview slot from the slots still free, and is
 inserted where its tag puts it, highlighted in blue with its position shown.
 It lives in the browser session only; the real schedule never changes.
 
+![Morning fault queue with the pasted MSG-10309 Tahoe note tagged safety urgent at #82 of 301](docs/morning_queue_msg10309.jpg)
+
+*The pasted MSG-10309 trip note ("no rush at all", no alert code) is tagged
+safety urgent at #82 of 301 because of the sinking pedal and the grinding at
+stops. It joins the overflow group that gets a same-day call; the counts above
+include it.*
+
 Acceptance checks (in `tests/test_queue_app.py`, run headless with
 Streamlit's AppTest): MSG-10309, a cheerful Tahoe trip note with "no rush",
 lands in safety_urgent at #82 of 301 because of "pedal goes further down" and
