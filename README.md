@@ -149,6 +149,16 @@ MSG-10305 is routine (#301, last).
 The wiper rule now also counts "can barely see / can't make out" as the wiper
 not clearing the glass (MSG-10301). No tag in the 300-message batch changed.
 
+## Slide deck (stage 5)
+
+[`docs/brakes_first_morning_fault_queue.pdf`](docs/brakes_first_morning_fault_queue.pdf):
+13 slides telling the story in four parts: the main point first (brake
+warnings now come first, 60/60 caught), the problem in customers' own words,
+the demo (the Tahoe note landing at #82), and what changed: the before and
+after of the queue order, a wiper versus brake pair, who gets the earliest
+slots, 0 safety faults unbooked, how it was built, how it was checked, key
+insights and what comes next.
+
 ## The three fix paths
 
 Urgencies are ordered: `routine < soon < safety_urgent`.
