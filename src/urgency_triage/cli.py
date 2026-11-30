@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -84,24 +85,52 @@ def sort_rows(rows: list[Row]) -> list[Row]:
     return sorted(rows, key=lambda r: -r.result.urgency.rank)
 
 
-def write_rows(path: Path, rows: list[Row]) -> None:
+NAME_PLACEHOLDER = "[NAME]"
+_NAME_COLUMN = "customer_name"
+
+
+def name_redactor(raw_rows: list[dict[str, str]]):
+    """Return a function that replaces any customer name in the batch with [NAME].
+
+    Evidence sentences and LLM reasons quote the message text, and some
+    messages name the customer ("Owner Tara Lindgren called ..."). The output
+    must not contain names, so every full name and every name part of 3+
+    letters from the batch is masked.
+    """
+    parts: set[str] = set()
+    for raw in raw_rows:
+        name = raw.get(_NAME_COLUMN, "").strip()
+        if name:
+            parts.add(name)
+            parts.update(p for p in re.split(r"\s+", name) if len(p) >= 3)
+    if not parts:
+        return lambda text: text
+    pattern = re.compile(
+        r"\b(?:" + "|".join(re.escape(p) for p in sorted(parts, key=len, reverse=True)) + r")\b"
+    )
+    return lambda text: pattern.sub(NAME_PLACEHOLDER, text)
+
+
+def write_rows(path: Path, rows: list[Row], redact=lambda text: text) -> None:
     with path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=OUTPUT_COLUMNS)
         writer.writeheader()
         for row in rows:
             res = row.result
+            matched = [
+                {**m.model_dump(mode="json"), "evidence": redact(m.evidence)}
+                for m in res.matched_rules
+            ]
             writer.writerow(
                 {
                     "message_id": res.message_id,
                     "vehicle_alert_code": row.raw.get("vehicle_alert_code", ""),
                     "urgency": res.urgency.value,
                     "fix_path": res.fix_path.model_dump_json(),
-                    "matched_rules": json.dumps(
-                        [m.model_dump(mode="json") for m in res.matched_rules]
-                    ),
+                    "matched_rules": json.dumps(matched),
                     "needs_review": str(res.needs_review).upper(),
                     "llm_urgency": row.llm_urgency,
-                    "llm_reason": row.llm_reason,
+                    "llm_reason": redact(row.llm_reason),
                     "hand_checked_safety_fault": row.raw.get("hand_checked_safety_fault", ""),
                 }
             )
@@ -146,15 +175,23 @@ def run(
     ids = [r.result.message_id for r in ordered]
     assert len(ordered) == len(raw_rows), "row count changed"
     assert len(set(ids)) == len(ids), "duplicate message_id in output"
-    write_rows(output_path, ordered)
+    redact = name_redactor(raw_rows)
+    write_rows(output_path, ordered, redact)
     written = len(read_rows(output_path))
     assert written == len(raw_rows), f"wrote {written} rows, expected {len(raw_rows)}"
 
-    print_summary(ordered, len(raw_rows), written, use_llm, out)
+    print_summary(ordered, len(raw_rows), written, use_llm, out, redact)
     return ordered
 
 
-def print_summary(rows: list[Row], n_in: int, n_out: int, use_llm: bool, out: TextIO) -> None:
+def print_summary(
+    rows: list[Row],
+    n_in: int,
+    n_out: int,
+    use_llm: bool,
+    out: TextIO,
+    redact=lambda text: text,
+) -> None:
     p = lambda *a: print(*a, file=out)  # noqa: E731
     p(f"\nRows: {n_in} in, {n_out} out")
     counts = Counter(r.result.urgency for r in rows)
@@ -172,7 +209,7 @@ def print_summary(rows: list[Row], n_in: int, n_out: int, use_llm: bool, out: Te
     for r in hand_false:
         p(
             f"  {r.result.message_id}  {r.raw.get('vehicle_alert_code', ''):<10} "
-            f"{r.raw.get('message_subject', '')}"
+            f"{redact(r.raw.get('message_subject', ''))}"
         )
 
     if use_llm:
@@ -182,11 +219,11 @@ def print_summary(rows: list[Row], n_in: int, n_out: int, use_llm: bool, out: Te
         for r in raised:
             p(
                 f"  {r.result.message_id}  {r.rules_urgency.value} -> {r.result.urgency.value}: "
-                f"{r.llm_reason}"
+                f"{redact(r.llm_reason)}"
             )
         p(f"LLM errors (rules' tag kept): {len(errors)}")
         for r in errors:
-            p(f"  {r.result.message_id}  {r.llm_reason}")
+            p(f"  {r.result.message_id}  {redact(r.llm_reason)}")
 
 
 def main(argv: list[str] | None = None) -> int:

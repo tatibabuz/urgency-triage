@@ -63,6 +63,12 @@ The output has every input row, sorted `safety_urgent`, `soon`, `routine`
 vehicle_alert_code, urgency, fix_path, matched_rules, needs_review,
 llm_urgency, llm_reason, hand_checked_safety_fault. No names or VINs. The run
 fails unless 300 rows go in and 300 come out (`--expected-rows` to change).
+Customer names that appear inside quoted text (evidence, LLM reasons) are
+written as `[NAME]`.
+
+[`triage_llm.csv`](triage_llm.csv) is the tagged output of the 16 Nov 2026
+batch from the `--llm` run (model `anthropic/claude-haiku-5.5`; it agreed with
+the rules on all 199 rows it reviewed). It is the only CSV in the repo.
 
 ## The three fix paths
 

@@ -21,7 +21,7 @@ from urgency_triage.llm import (
     load_dotenv,
 )
 
-FAKE_KEY = "sk-or-v1-TEST-ONLY-not-a-real-key-0123456789"
+FAKE_KEY = "dummy-openrouter-key-for-tests"
 FIELDS = [
     "message_id",
     "received_at",
@@ -328,6 +328,22 @@ def test_payment_required_stops_after_first_call(tmp_path):
     assert [r.result.urgency for r in result] == sorted(
         (r.rules_urgency for r in result), reverse=True
     )
+
+
+def test_names_inside_message_text_are_redacted_from_output(tmp_path):
+    rows = [
+        *ROWS[:4],
+        row("M5", "NONE", "Owner Tara Lindgren called about washer fluid.", name="Tara Lindgren"),
+    ]
+    src = write_csv(tmp_path / "in.csv", rows)
+    out = tmp_path / "out.csv"
+    t = FakeTransport(default=(200, reply("routine", "Tara reports washer fluid use."), {}))
+    buf = io.StringIO()
+    run(src, out, use_llm=True, client=client(t), expected_rows=5, out=buf)
+    text = out.read_text(encoding="utf-8")
+    assert "Tara" not in text and "Lindgren" not in text
+    assert "[NAME]" in text
+    assert "Tara" not in buf.getvalue()
 
 
 def test_expected_row_count_is_enforced(tmp_path):
