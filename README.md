@@ -37,6 +37,33 @@ After the test run, pytest prints every row where the rules disagree with the
 `hand_checked_safety_fault` column. That column is noisy, so this is a report,
 never a failure.
 
+## Sorting a batch (CLI)
+
+```bash
+python -m urgency_triage.cli INPUT.csv OUTPUT.csv          # rules only
+python -m urgency_triage.cli INPUT.csv OUTPUT.csv --llm    # + OpenRouter second opinion
+```
+
+The rules tag every row. With `--llm`, rows tagged `routine` or `soon`, or
+flagged `needs_review`, also go to the model named in `OPENROUTER_MODEL`
+(default choice: `anthropic/claude-haiku-5.5`; `anthropic/claude-sonnet-5.5`
+or `openai/gpt-6-luna` also work). Only `vehicle_alert_code`,
+`message_subject` and `message_text` are sent. The model may only raise a tag;
+when it does, `needs_review` is set. Invalid replies are retried once, then
+recorded as `llm_urgency=error` and the rules' tag is kept. HTTP 429 is retried
+with backoff; 401/402/403 stop the LLM step at the first call. Replies are
+cached in `.llm_cache/` by model and message_id.
+
+Put `OPENROUTER_API_KEY=...` and `OPENROUTER_MODEL=...` in `.env` in the repo
+root. `.env`, `.llm_cache/` and all CSVs are git-ignored; the key is never
+printed, logged or cached.
+
+The output has every input row, sorted `safety_urgent`, `soon`, `routine`
+(original order inside each group), with the columns message_id,
+vehicle_alert_code, urgency, fix_path, matched_rules, needs_review,
+llm_urgency, llm_reason, hand_checked_safety_fault. No names or VINs. The run
+fails unless 300 rows go in and 300 come out (`--expected-rows` to change).
+
 ## The three fix paths
 
 Urgencies are ordered: `routine < soon < safety_urgent`.
@@ -60,9 +87,7 @@ rule returning `routine` is informational and can never lower the result.
 
 1. **Alert code** (`alert_code`)
    - Any `ABS_*`, `BRK_*`, `EPAS_*` code → `safety_urgent`.
-   - `ESP_w003` → `safety_urgent` if the text says the car felt unsettled, slid
-     ("slid"), or the light is "flashing" or "stayed on"; otherwise `soon`. Only these
-     exact words count: "flashed", "stayed lit", "skidded" and similar do not.
+   - `ESP_w003` → always `safety_urgent`, whatever the text says (see Design decisions).
    - `HVAC_w003`, `UI_a004`, `CP_a004`, `WIP_w001` → `routine` (other rules can still raise it).
    - Any other non-`NONE` code → no code match, `needs_review=True`.
 2. **Soft pedal** (`soft_pedal`): a sentence with "pedal" and soft / spongy /
@@ -80,9 +105,8 @@ rule returning `routine` is informational and can never lower the result.
 6. **Comfort and convenience** (`comfort_or_convenience`): wipers, charge port,
    screen/app, cabin heat, range, rattles, suspension clunks → `routine`.
 7. **Wiper visibility** (`wiper_visibility`): a wiper that stops mid-sweep / halfway,
-   or that streaks while it is raining ("when it rains", "in the rain") → `soon`.
-   "Since the storm" or "since the rain started" only says when it began, so on
-   its own it stays `routine`.
+   is stuck up, or does not clear the glass → `soon`. Streaking, chatter or
+   grinding noise while the wiper still clears the glass stays `routine`.
 
 **Tone is never read.** Politeness, "no rush", apologies and alarmed wording
 ("about to snap") do not appear in any pattern. `test_tone_does_not_change_urgency`
@@ -92,6 +116,25 @@ wraps the same symptom in calm and panicky text and checks the tag is identical.
 sign-off like "Thanks, Dana" is fine) or says it was cut off, the message is
 triaged on the text that exists and gets `needs_review=True`. Truncation never
 lowers urgency.
+
+## Design decisions
+
+**ESP_w003 is always `safety_urgent`.** The first version split ESP_w003 on
+the message text: `safety_urgent` if the car felt unsettled, slid, or the light
+was flashing or stayed on, otherwise `soon`. It was changed to always
+`safety_urgent` because:
+
+- stability control is a safety system;
+- customers cannot tell a car fault from a slippery road, so their wording is
+  not a reliable signal;
+- a false alarm costs far less than a missed fault.
+
+Accepted trade-off: some normal wet-road warnings are over-triaged.
+
+**The wiper rule was narrowed.** The first version made a streak in the rain
+`soon`, which contradicted the tests that keep streaking wiper messages
+(MSG-10001, MSG-10166, MSG-10252) `routine`. The rule now only covers a wiper
+that stops mid-sweep, is stuck up, or does not clear the glass.
 
 ## Adding a rule
 
@@ -130,15 +173,14 @@ sections above.
 **ESP_w003 wording narrowed back to the spec.** Claude Code's first version
 also treated close variants as escalation words: "flashed", "stayed lit",
 "skidded", "sliding", "stays on", "remained on". My prompt said to ask before
-changing ESP_w003 handling, so I rejected the extension. The rule now escalates
-only on the spec's four words: "unsettled", "slid", "flashing", "stayed on".
-Effect on the 16 Nov batch: MSG-10284 ("warning flashed up ... the car felt
-fine") moved from `safety_urgent` to `soon`. Tests in `test_esp_w003_handling`
-pin this.
+changing ESP_w003 handling, so I rejected the extension and kept only the
+spec's four words. Effect on the 16 Nov batch: MSG-10284 ("warning flashed up
+... the car felt fine") moved from `safety_urgent` to `soon`.
 
-I also confirmed one interpretation Claude Code proposed. Rule 7 (wiper
-streaks in rain → `soon`) conflicted with my own test that the panicky wiper
-messages MSG-10166 and MSG-10252 stay `routine`. Both say "since the storm".
-The agreed reading: "since the storm/rain" says when the problem began, not
-that visibility is lost while it rains, so it stays `routine`.
-`test_wiper_streak_onset_wording_is_routine` pins this.
+I also confirmed one interpretation Claude Code proposed: a wiper that streaks
+"since the storm" stays `routine`, because that says when the problem began,
+not that visibility is lost while it rains.
+
+Both decisions were later superseded in stage 2 (see Design decisions): I made
+ESP_w003 always `safety_urgent`, and narrowed the wiper rule to stuck or
+not-clearing wipers only.

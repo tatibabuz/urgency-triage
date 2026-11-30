@@ -89,6 +89,55 @@ def test_truncated_pull_rows_stay_safety_urgent(batch, message_id):
     assert batch[message_id][1].urgency is S
 
 
+def test_every_esp_w003_row_is_safety_urgent(batch):
+    rows = [
+        (mid, res) for mid, (row, res) in batch.items() if row["vehicle_alert_code"] == "ESP_w003"
+    ]
+    assert rows
+    assert not [mid for mid, res in rows if res.urgency is not S]
+
+
+@pytest.mark.parametrize(
+    ("message_id", "code"),
+    [("MSG-10009", "EPAS_w202"), ("MSG-10016", "ESP_w003")],
+)
+def test_self_recovered_safety_codes_are_safety_urgent(batch, message_id, code):
+    # 10009: steering went heavy then loosened up; 10016: warning went out by itself.
+    row, result = batch[message_id]
+    assert row["vehicle_alert_code"] == code
+    assert result.urgency is S
+
+
+@pytest.mark.parametrize(
+    "message_id", ["MSG-10100", "MSG-10002", "MSG-10050", "MSG-10153", "MSG-10286"]
+)
+def test_calm_safety_messages_are_safety_urgent(batch, message_id):
+    assert batch[message_id][1].urgency is S, batch[message_id][1].matched_rules
+
+
+def test_truncated_abs_row_msg_10297(batch):
+    row, result = batch["MSG-10297"]
+    assert row["vehicle_alert_code"] == "ABS_w002"
+    assert result.urgency is S
+    assert result.needs_review
+
+
+def test_truncated_routine_row_msg_10021(batch):
+    result = batch["MSG-10021"][1]
+    assert result.urgency is R
+    assert result.needs_review
+
+
+def test_msg_10298_is_complete_not_truncated(batch):
+    # 10298 was once mislabelled as truncated; the truncated ABS row is 10297.
+    assert not batch["MSG-10298"][1].needs_review
+
+
+@pytest.mark.parametrize("message_id", ["MSG-10001", "MSG-10166", "MSG-10252"])
+def test_wiper_streak_rows_stay_routine(batch, message_id):
+    assert batch[message_id][1].urgency is R, batch[message_id][1].matched_rules
+
+
 def test_triage_is_deterministic(batch_rows):
     from urgency_triage import FaultMessage, triage
 

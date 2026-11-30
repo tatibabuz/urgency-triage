@@ -35,13 +35,6 @@ def _rx(pattern: str) -> re.Pattern[str]:
 # --- Text patterns ------------------------------------------------------------
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
-# ESP_w003 escalates to safety_urgent on any of these.
-ESP_ESCALATION = _rx(
-    # Exactly the spec wording. "flashed", "stayed lit", "skidded" etc. are
-    # deliberately NOT included (decided 2026-11-30); widen only with sign-off.
-    r"\b(unsettled|slid|flashing|stayed\s+on)\b"
-)
-
 PEDAL = _rx(r"\bpedal\b")
 SOFT_PEDAL = _rx(
     r"\b(soft\w*|spong\w*|sink\w*|sank|further|more\s+travel|floor"
@@ -74,12 +67,11 @@ BRAKE_STEER_STABILITY_TOPIC = _rx(r"\b(brak\w*|pedal|steer\w*|stability|traction
 
 WIPER = _rx(r"\b(wipers?|blades?)\b")
 WIPER_MID_SWEEP = _rx(r"\b(mid[-\s]?sweep|halfway|partway|middle\s+of\s+(?:its|the)\s+sweep)\b")
-WIPER_STREAK = _rx(r"\b(streak\w*|smear\w*|skipping|not\s+clearing)\b")
-# Rain must be happening while the wiper fails. "Since the rain started" or
-# "since the storm" describes when it began, not a visibility loss in rain.
-DURING_RAIN = _rx(
-    r"\b(when\s+it\s+rains|in\s+the\s+rain|(?:it's|it\s+is|is)\s+raining"
-    r"|rains\s+hard|every\s+time\s+it\s+rains|clearing\s+the\s+rain|rain\s+gets\s+heavy)\b"
+WIPER_STUCK_UP = _rx(r"\bstuck\s+(?:[\w-]+\s+){0,3}?(?:up|upright|raised)\b")
+# "not clearing the glass", "won't clear", "fails to clear". Streaks, chatter
+# or noise while the wiper still clears the glass do NOT count.
+WIPER_NOT_CLEARING = _rx(
+    r"\b(?:not|n't|never|fails?\s+to|unable\s+to)\s+(?:[\w-]+\s+){0,2}?clear(?:ing|s)?\b"
 )
 
 ROUTINE_TOPICS = _rx(
@@ -138,21 +130,14 @@ def _match(name: str, urgency: Urgency, evidence: str) -> RuleMatch:
 
 
 def alert_code_rule(msg: FaultMessage) -> RuleMatch | None:
-    """Rule 1: brake/steering codes, ESP_w003 handling, comfort codes."""
+    """Rule 1: brake/steering/stability codes are safety_urgent; comfort codes routine."""
     name = "alert_code"
     code = _code(msg)
     if code.startswith(SAFETY_CODE_PREFIXES):
         return _match(name, Urgency.SAFETY_URGENT, f"Brake/steering alert code {code}")
     if code == STABILITY_CODE:
-        hit = ESP_ESCALATION.search(msg.message_text)
-        if hit:
-            sentence = _first_sentence(msg.message_text, ESP_ESCALATION) or hit.group(0)
-            return _match(name, Urgency.SAFETY_URGENT, f"{code} + '{hit.group(0)}': {sentence}")
-        return _match(
-            name,
-            Urgency.SOON,
-            f"{code} without unsettled/slid/flashing/stayed-on wording",
-        )
+        # Always safety_urgent, whatever the text says (README: Design decisions).
+        return _match(name, Urgency.SAFETY_URGENT, f"Stability control alert code {code}")
     if code in COMFORT_CODES:
         return _match(name, Urgency.ROUTINE, f"Comfort/convenience alert code {code}")
     return None
@@ -207,17 +192,18 @@ def worsening_rule(msg: FaultMessage) -> RuleMatch | None:
 
 
 def wiper_visibility_rule(msg: FaultMessage) -> RuleMatch | None:
-    """Rule 7: wiper stops mid-sweep, or streaks across the view in rain."""
+    """Rule 7: wiper stops mid-sweep, is stuck up, or does not clear the glass.
+
+    Streaking, chatter or grinding noise while the wiper still clears the
+    glass stays routine.
+    """
     text = msg.message_text
-    sentence = _first_sentence(text, WIPER, WIPER_MID_SWEEP)
-    if sentence:
-        return _match("wiper_visibility", Urgency.SOON, sentence)
-    if WIPER.search(text) and DURING_RAIN.search(text):
-        sentence = _first_sentence(text, WIPER_STREAK)
+    if not WIPER.search(text):
+        return None
+    for pattern in (WIPER_MID_SWEEP, WIPER_STUCK_UP, WIPER_NOT_CLEARING):
+        sentence = _first_sentence(text, pattern)
         if sentence:
-            rain = _first_sentence(text, DURING_RAIN)
-            evidence = sentence if rain == sentence else f"{sentence} / {rain}"
-            return _match("wiper_visibility", Urgency.SOON, evidence)
+            return _match("wiper_visibility", Urgency.SOON, sentence)
     return None
 
 
@@ -240,7 +226,7 @@ RULES: list[Rule] = [
     Rule("steering", "Rule 4: steering symptom", steering_rule),
     Rule("worsening", "Rule 5: worsening brake/steering/stability symptom", worsening_rule),
     Rule("comfort", "Rule 6: comfort/convenience (routine)", routine_topics_rule),
-    Rule("wiper_visibility", "Rule 7: wiper visibility in rain", wiper_visibility_rule),
+    Rule("wiper_visibility", "Rule 7: wiper stuck or not clearing", wiper_visibility_rule),
 ]
 
 

@@ -27,20 +27,18 @@ def test_brake_and_steering_codes_are_safety_urgent(code):
 
 
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    "text",
     [
-        ("Stability warning came on and the car felt unsettled.", S),
-        ("Stability warning came on and the car slid wide.", S),
-        ("The stability light was flashing on the bend.", S),
-        ("The stability light came on and stayed on.", S),
-        ("Stability warning came on once on a wet road and went off.", N),
-        # Only the exact spec wording escalates (decided 2026-11-30).
-        ("The stability warning flashed up on a wet bend and the car felt fine.", N),
-        ("The stability warning stayed lit for a while.", N),
+        "Stability warning came on and the car felt unsettled.",
+        "The stability light was flashing on the bend.",
+        "Stability warning came on once on a wet road and went off.",
+        "The stability warning flashed up on a wet bend and the car felt fine.",
+        "Probably just the slippery road, it cleared by itself.",
     ],
 )
-def test_esp_w003_handling(text, expected):
-    assert triage(msg(text, "ESP_w003")).urgency is expected
+def test_esp_w003_is_always_safety_urgent(text):
+    # ESP_w003 no longer depends on the text (README: Design decisions).
+    assert triage(msg(text, "ESP_w003")).urgency is S
 
 
 @pytest.mark.parametrize("code", ["HVAC_w003", "UI_a004", "CP_a004", "WIP_w001"])
@@ -136,28 +134,28 @@ def test_everything_else_is_routine(text):
     [
         "The wiper stops mid sweep and rests on the glass.",
         "Wipers stopped halfway across the glass.",
-        "The wiper leaves a streak across my view when it rains.",
-        "Driver wiper is skipping and leaves a streak in the rain.",
+        "Rear wiper stuck in the up position.",
+        "Driver wiper blade is stuck upright after the wash.",
+        "The wiper is not clearing the glass.",
+        "Wiper fitted last week. It is not clearing the rain properly.",
     ],
 )
-def test_wiper_visibility_is_soon(text):
+def test_wiper_stuck_or_not_clearing_is_soon(text):
     assert triage(msg(text)).urgency is N
-
-
-def test_wiper_streak_without_rain_is_routine():
-    assert triage(msg("The blade leaves a streak across my view when dry.")).urgency is R
 
 
 @pytest.mark.parametrize(
     "text",
     [
+        "The wiper leaves a streak across my view when it rains.",
+        "Driver wiper is skipping and leaves a streak in the rain.",
+        "The blade chatters across the glass and leaves a streak in my line of sight.",
+        "Wiper arm grinds when it parks but still clears the glass fine.",
         "Driver side wiper leaves a big streak across my eyeline since the storm.",
-        "Driver side wiper streaks across my view since the rain started.",
     ],
 )
-def test_wiper_streak_onset_wording_is_routine(text):
-    # Decided 2026-11-30: "since the storm/rain" only says when it began,
-    # not that visibility is lost while raining, so it stays routine.
+def test_wiper_streak_chatter_or_noise_is_routine(text):
+    # Narrowed rule: streaking, chatter or noise while it still clears is routine.
     assert triage(msg(text)).urgency is R
 
 
