@@ -104,3 +104,41 @@ lowers urgency.
 3. Add synthetic cases to `tests/test_rules.py` (positive and negative), run the
    CSV suite, and read the disagreement summary for unexpected changes.
 4. Document the rule in this README.
+
+## How this was built
+
+The code was written by Claude Code from a single specification prompt. I
+reviewed the output and made the decisions it flagged.
+
+### Key prompt
+
+> Create a new Python repo, `urgency-triage`, that encodes our fault-message
+> urgency rules as a Pydantic v2 model. Deterministic rules only, no LLM calls.
+> [...] The final urgency is the HIGHEST across all matched rules. Default is
+> routine. [...] Never use politeness, "no rush", apologies or alarmed wording
+> to raise or lower urgency. [...] Do not use that column [hand_checked_safety_fault]
+> as ground truth. Report any row where my rules disagree with it in a printed
+> summary, not as a test failure. [...] Ask me before changing any threshold
+> (3 business days, 30 days) or the ESP_w003 handling.
+
+The full prompt also listed the models, the seven rules, the truncated-message
+handling and the CSV rows to assert on. All of that is described in the
+sections above.
+
+### The change I made to Claude Code's output
+
+**ESP_w003 wording narrowed back to the spec.** Claude Code's first version
+also treated close variants as escalation words: "flashed", "stayed lit",
+"skidded", "sliding", "stays on", "remained on". My prompt said to ask before
+changing ESP_w003 handling, so I rejected the extension. The rule now escalates
+only on the spec's four words: "unsettled", "slid", "flashing", "stayed on".
+Effect on the 16 Nov batch: MSG-10284 ("warning flashed up ... the car felt
+fine") moved from `safety_urgent` to `soon`. Tests in `test_esp_w003_handling`
+pin this.
+
+I also confirmed one interpretation Claude Code proposed. Rule 7 (wiper
+streaks in rain → `soon`) conflicted with my own test that the panicky wiper
+messages MSG-10166 and MSG-10252 stay `routine`. Both say "since the storm".
+The agreed reading: "since the storm/rain" says when the problem began, not
+that visibility is lost while it rains, so it stays `routine`.
+`test_wiper_streak_onset_wording_is_routine` pins this.
