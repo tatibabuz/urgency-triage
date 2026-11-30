@@ -109,6 +109,39 @@ she did not check are a "second look" list, not disagreements.
 Known gap: the slots file has no service center column, so slots cannot be
 matched to each car's center (Fremont, San Jose, Dublin, Sacramento).
 
+## Morning fault queue page (stage 4)
+
+```bash
+pip install -e ".[app]"
+streamlit run app.py
+```
+
+`app.py` shows all 300 overnight messages with their tag, fix path and booked
+slot. It reads `triage_llm.csv`, `schedule.csv` and the slots file, and
+imports `triage` and the booking tool instead of copying them
+(`src/urgency_triage/queue.py` holds the page logic), so the page cannot drift
+from the real queue.
+
+**Order.** safety_urgent, then soon, then routine. Inside safety, the overflow
+cases without a same-day bay come first: they still need a same-day call and
+do-not-drive advice this morning. Otherwise oldest first, ties on message_id.
+Tone never moves a message.
+
+**Paste box.** A pasted message goes through the same rules, gets its tag,
+matched rules, fix path and a preview slot from the slots still free, and is
+inserted where its tag puts it, highlighted in blue with its position shown.
+It lives in the browser session only; the real schedule never changes.
+
+Acceptance checks (in `tests/test_queue_app.py`, run headless with
+Streamlit's AppTest): MSG-10309, a cheerful Tahoe trip note with "no rush",
+lands in safety_urgent at #82 of 301 because of "pedal goes further down" and
+"faint grinding when I come to a full stop". The loud wiper message MSG-10301
+is soon (#113, below every safety message) and the furious touchscreen message
+MSG-10305 is routine (#301, last).
+
+The wiper rule now also counts "can barely see / can't make out" as the wiper
+not clearing the glass (MSG-10301). No tag in the 300-message batch changed.
+
 ## The three fix paths
 
 Urgencies are ordered: `routine < soon < safety_urgent`.

@@ -72,6 +72,9 @@ WIPER_STUCK_UP = _rx(r"\bstuck\s+(?:[\w-]+\s+){0,3}?(?:up|upright|raised)\b")
 # or noise while the wiper still clears the glass do NOT count.
 WIPER_NOT_CLEARING = _rx(
     r"\b(?:not|n't|never|fails?\s+to|unable\s+to)\s+(?:[\w-]+\s+){0,2}?clear(?:ing|s)?\b"
+    # The driver cannot see through the glass: the wiper is not clearing it.
+    r"|\b(?:can\s+barely|can\s+hardly|can't|cannot|can\s+not|unable\s+to|barely)\s+"
+    r"(?:see|make\s+out)\b"
 )
 
 ROUTINE_TOPICS = _rx(
@@ -82,7 +85,10 @@ ROUTINE_TOPICS = _rx(
 
 TRUNCATION_MARKERS = _rx(r"\b(cut\s+off|clipped|call\s+dropped)\b")
 # Unpunctuated sign-offs ("Thanks", "Thanks, Robin") are complete messages.
-SIGN_OFF = _rx(r"\b(thanks|many\s+thanks|thank\s+you|cheers|regards)(?:,\s*[A-Z][\w'-]*)?\s*$")
+SIGN_OFF = re.compile(
+    r"\b(?i:thanks|many\s+thanks|thank\s+you|cheers|regards|best|best\s+regards|kind\s+regards)"
+    r"(?:,\s*[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*){0,2})?\s*$"
+)
 _TERMINAL_PUNCTUATION = (".", "!", "?", '"', "'", ")", "”")
 
 

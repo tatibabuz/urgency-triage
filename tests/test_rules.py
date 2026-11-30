@@ -138,6 +138,8 @@ def test_everything_else_is_routine(text):
         "Driver wiper blade is stuck upright after the wash.",
         "The wiper is not clearing the glass.",
         "Wiper fitted last week. It is not clearing the rain properly.",
+        "The wipers are smearing so badly I can barely make out the lane lines.",
+        "In the rain the wiper smears and I can't see the road.",
     ],
 )
 def test_wiper_stuck_or_not_clearing_is_soon(text):
@@ -210,8 +212,16 @@ def test_truncation_never_downgrades():
     assert triage(msg(cut)).needs_review and not triage(msg(full)).needs_review
 
 
-def test_unpunctuated_sign_off_is_not_truncation():
-    assert not triage(msg("The cabin heater is slow. Thanks, Robin")).needs_review
+@pytest.mark.parametrize(
+    "ending",
+    ["Thanks, Robin", "Regards, Pat Example", "Best, Robin Q Sample", "Kind regards, Pat"],
+)
+def test_unpunctuated_sign_off_is_not_truncation(ending):
+    assert not triage(msg(f"The cabin heater is slow. {ending}")).needs_review
+
+
+def test_cut_off_mid_sentence_still_counts_as_truncated():
+    assert triage(msg("Owner says the pedal feels soft and the car tugs to the")).needs_review
 
 
 def test_unknown_code_needs_review():

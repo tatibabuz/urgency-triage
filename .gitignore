@@ -15,3 +15,4 @@ build/
 !triage_llm.csv
 !data/open_service_slots_2026-11-16_to_21.csv
 !schedule.csv
+.claude/

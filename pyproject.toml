@@ -12,6 +12,7 @@ dependencies = ["pydantic>=2.6"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5"]
+app = ["streamlit>=1.40"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/urgency_triage"]
