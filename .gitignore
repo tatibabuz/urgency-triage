@@ -13,3 +13,5 @@ build/
 *.csv
 # The tagged output of the 16 Nov 2026 batch is published (no names or VINs).
 !triage_llm.csv
+!data/open_service_slots_2026-11-16_to_21.csv
+!schedule.csv

@@ -211,7 +211,7 @@ def test_truncation_never_downgrades():
 
 
 def test_unpunctuated_sign_off_is_not_truncation():
-    assert not triage(msg("The cabin heater is slow. Thanks, Dana")).needs_review
+    assert not triage(msg("The cabin heater is slow. Thanks, Robin")).needs_review
 
 
 def test_unknown_code_needs_review():

@@ -81,7 +81,7 @@ ROUTINE_TOPICS = _rx(
 )
 
 TRUNCATION_MARKERS = _rx(r"\b(cut\s+off|clipped|call\s+dropped)\b")
-# Unpunctuated sign-offs ("Thanks", "Thanks, Dana") are complete messages.
+# Unpunctuated sign-offs ("Thanks", "Thanks, Robin") are complete messages.
 SIGN_OFF = _rx(r"\b(thanks|many\s+thanks|thank\s+you|cheers|regards)(?:,\s*[A-Z][\w'-]*)?\s*$")
 _TERMINAL_PUNCTUATION = (".", "!", "?", '"', "'", ")", "”")
 

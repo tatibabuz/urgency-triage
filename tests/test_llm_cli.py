@@ -333,17 +333,17 @@ def test_payment_required_stops_after_first_call(tmp_path):
 def test_names_inside_message_text_are_redacted_from_output(tmp_path):
     rows = [
         *ROWS[:4],
-        row("M5", "NONE", "Owner Tara Lindgren called about washer fluid.", name="Tara Lindgren"),
+        row("M5", "NONE", "Owner Pat Example called about washer fluid.", name="Pat Example"),
     ]
     src = write_csv(tmp_path / "in.csv", rows)
     out = tmp_path / "out.csv"
-    t = FakeTransport(default=(200, reply("routine", "Tara reports washer fluid use."), {}))
+    t = FakeTransport(default=(200, reply("routine", "Pat reports washer fluid use."), {}))
     buf = io.StringIO()
     run(src, out, use_llm=True, client=client(t), expected_rows=5, out=buf)
     text = out.read_text(encoding="utf-8")
-    assert "Tara" not in text and "Lindgren" not in text
+    assert "Pat" not in text and "Example" not in text
     assert "[NAME]" in text
-    assert "Tara" not in buf.getvalue()
+    assert "Pat" not in buf.getvalue()
 
 
 def test_expected_row_count_is_enforced(tmp_path):

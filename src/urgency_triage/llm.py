@@ -186,9 +186,8 @@ class OpenRouterClient:
 
     def _post(self, msg: FaultMessage) -> str:
         """Return the model's reply text. Raises RuntimeError on HTTP failure."""
-        body = json.dumps(
+        message = self.chat(
             {
-                "model": self.model,
                 "temperature": 0,
                 "response_format": {"type": "json_object"},
                 "messages": [
@@ -196,7 +195,16 @@ class OpenRouterClient:
                     {"role": "user", "content": json.dumps(llm_payload(msg))},
                 ],
             }
-        ).encode("utf-8")
+        )
+        return message.get("content") or ""
+
+    def chat(self, request: dict) -> dict:
+        """POST a chat completion and return choices[0].message.
+
+        Handles throttling, 429 backoff and fatal statuses. `request` must not
+        contain the model; it is added here.
+        """
+        body = json.dumps({"model": self.model, **request}).encode("utf-8")
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -217,7 +225,10 @@ class OpenRouterClient:
             if status != 200:
                 raise RuntimeError(f"HTTP {status}")
             try:
-                return json.loads(text)["choices"][0]["message"]["content"] or ""
+                message = json.loads(text)["choices"][0]["message"]
+                if not isinstance(message, dict):
+                    raise TypeError("message is not an object")
+                return message
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise RuntimeError("unexpected response shape") from exc
         raise RuntimeError("HTTP 429 after retries")

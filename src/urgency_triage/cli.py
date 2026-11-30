@@ -25,6 +25,7 @@ from .rules import triage
 
 OUTPUT_COLUMNS = [
     "message_id",
+    "received_at",
     "vehicle_alert_code",
     "urgency",
     "fix_path",
@@ -32,6 +33,7 @@ OUTPUT_COLUMNS = [
     "needs_review",
     "llm_urgency",
     "llm_reason",
+    "hand_checked",
     "hand_checked_safety_fault",
 ]
 DEFAULT_CACHE_DIR = Path(".llm_cache")
@@ -93,7 +95,7 @@ def name_redactor(raw_rows: list[dict[str, str]]):
     """Return a function that replaces any customer name in the batch with [NAME].
 
     Evidence sentences and LLM reasons quote the message text, and some
-    messages name the customer ("Owner Tara Lindgren called ..."). The output
+    messages name the customer ("Owner Pat Example called ..."). The output
     must not contain names, so every full name and every name part of 3+
     letters from the batch is masked.
     """
@@ -124,6 +126,7 @@ def write_rows(path: Path, rows: list[Row], redact=lambda text: text) -> None:
             writer.writerow(
                 {
                     "message_id": res.message_id,
+                    "received_at": row.raw.get("received_at", ""),
                     "vehicle_alert_code": row.raw.get("vehicle_alert_code", ""),
                     "urgency": res.urgency.value,
                     "fix_path": res.fix_path.model_dump_json(),
@@ -131,6 +134,7 @@ def write_rows(path: Path, rows: list[Row], redact=lambda text: text) -> None:
                     "needs_review": str(res.needs_review).upper(),
                     "llm_urgency": row.llm_urgency,
                     "llm_reason": redact(row.llm_reason),
+                    "hand_checked": row.raw.get("hand_checked", ""),
                     "hand_checked_safety_fault": row.raw.get("hand_checked_safety_fault", ""),
                 }
             )

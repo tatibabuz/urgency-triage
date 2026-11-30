@@ -70,6 +70,45 @@ written as `[NAME]`.
 batch from the `--llm` run (model `anthropic/claude-haiku-5.5`; it agreed with
 the rules on all 199 rows it reviewed). It is the only CSV in the repo.
 
+## Booking a slot for every message (stage 3)
+
+```bash
+python -m urgency_triage.booking triage_llm.csv data/open_service_slots_2026-11-16_to_21.csv schedule.csv --llm
+python -m urgency_triage.report triage_llm.csv schedule.csv reports/safety_check.md
+```
+
+Files: [`triage_llm.csv`](triage_llm.csv) (the 300 tagged messages),
+[`data/open_service_slots_2026-11-16_to_21.csv`](data/open_service_slots_2026-11-16_to_21.csv)
+(320 open slots, no customer data), [`schedule.csv`](schedule.csv) (the
+result) and [`reports/safety_check.md`](reports/safety_check.md).
+
+**The tool enforces the rules, not the model.** `BookingBook.book()` rejects a
+slot that is taken, a second booking for a message, the wrong slot type, a
+slot later than the tag allows, or a same-day bay for a non-safety message
+while any safety message is unbooked. The model (Haiku, via OpenRouter tool
+calling) is called once per message with only the slots the tool allows and
+must call `book_slot`. A rejection goes back to it once; if it fails again the
+tool books its own first choice and flags `needs_review`. Without `--llm` the
+tool's first choice is used for every message.
+
+**Slot rules.** One message per slot. Order: safety_urgent, soon, routine;
+oldest message first. safety_urgent → same day (Mon 16 Nov) in a bay.
+Monday has 24 bays for 105 safety messages, so the overflow is not silently
+pushed: a same-day mobile visit if one is free, else the earliest later bay,
+always with a same-day call and do-not-drive advice, flagged for review.
+soon → Mon–Wed (3 business days), mobile visit or bay. routine → by Sat 21
+Nov, digital faults (app, screen, key, range) to remote diagnostic or a
+callback, physical faults to a mobile visit or bay, Saturday last.
+
+**Safety check.** `report.py` compares our tags with the 60 rows Hannah
+Lindqvist checked (`hand_checked = TRUE`). Missed faults (she says safety, we
+don't) are reported apart from extra flags. It also checks each of her safety
+messages got a same-day bay or the overflow handling. Our safety tags on rows
+she did not check are a "second look" list, not disagreements.
+
+Known gap: the slots file has no service center column, so slots cannot be
+matched to each car's center (Fremont, San Jose, Dublin, Sacramento).
+
 ## The three fix paths
 
 Urgencies are ordered: `routine < soon < safety_urgent`.
@@ -119,7 +158,7 @@ rule returning `routine` is informational and can never lower the result.
 wraps the same symptom in calm and panicky text and checks the tag is identical.
 
 **Truncated notes.** If the text has no closing punctuation (an unpunctuated
-sign-off like "Thanks, Dana" is fine) or says it was cut off, the message is
+sign-off like "Thanks, Robin" is fine) or says it was cut off, the message is
 triaged on the text that exists and gets `needs_review=True`. Truncation never
 lowers urgency.
 
