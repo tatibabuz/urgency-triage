@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+# Customer data stays out of the repo; point URGENCY_TRIAGE_CSV at it instead.
+*.csv
